@@ -344,7 +344,7 @@ function tNewRound(m){
   const n=m.seats.length,deck=tShuffle(Array.from({length:52},(_,i)=>i));
   const hands=m.seats.map(()=>Array.from({length:m.hand},()=>({c:deck.pop(),seen:Array(n).fill(false),t:0})));
   const r={no:m.hist.length+1,deck,discard:[deck.pop()],hands,turn:(m.first+m.hist.length)%n,phase:'peek',peek:m.seats.map(()=>LOOK),drawn:null,power:null,look:null,wrong:null,called:null,left:0,log:[],res:null};
-  m.seats.forEach((s,i)=>{if(s.bot){r.peek[i]=0;hands[i][0].seen[i]=true;hands[i][m.hand-1].seen[i]=true}});
+  m.seats.forEach((s,i)=>{if(s.bot){r.peek[i]=0;[0,m.hand-1].forEach(p=>{hands[i][p].seen[i]=true;hands[i][p].a=1})}});
   m.round=r;tPeekDone(m);
 }
 /* Partien aus der ersten Fassung: Punktestand bleibt, die letzte Runde wird nach den neuen Regeln gewertet */
@@ -358,7 +358,7 @@ function tUpgrade(m){
 }
 function tLog(m,e){const L=m.round.log;L.push({s:m.round.turn,...e});if(L.length>24)L.shift()}
 const tEach=(m,f)=>m.round.hands.forEach((h,s)=>h.forEach((x,p)=>{if(x)f(x,s,p)}));
-function tPeek(m,s,ps){const r=m.round;if(r.phase!=='peek'||ps.length!==r.peek[s])return false;ps.forEach(p=>{r.hands[s][p].seen[s]=true});r.peek[s]=0;tPeekDone(m);return true}
+function tPeek(m,s,ps){const r=m.round;if(r.phase!=='peek'||ps.length!==r.peek[s])return false;ps.forEach(p=>{r.hands[s][p].seen[s]=true;r.hands[s][p].a=1});r.peek[s]=0;tPeekDone(m);return true}
 function tPeekDone(m){const r=m.round;if(r.phase==='peek'&&r.peek.every(x=>x===0))r.phase='turn'}
 function tDraw(m,from){
   const r=m.round;if(r.phase!=='turn')return false;
@@ -406,7 +406,7 @@ function tLookDone(m){const r=m.round;if(r.phase!=='look')return false;r.look=nu
 function tSwap(m,p,s2,p2){
   const r=m.round,a=r.hands[r.turn],b=r.hands[s2];if(r.phase!=='power'||r.power!=='tausch'||!tTargets(m).includes(s2)||!a[p]||!b[p2])return false;
   tEach(m,x=>{if(x.m==='swap')delete x.m});
-  [a[p],b[p2]]=[b[p2],a[p]];a[p].m=b[p2].m='swap';a[p].w=b[p2].w=2;delete a[p].l;delete b[p2].l;
+  [a[p],b[p2]]=[b[p2],a[p]];a[p].m=b[p2].m='swap';a[p].w=b[p2].w=2;[a[p],b[p2]].forEach(x=>{delete x.l;delete x.a});
   tLog(m,{k:'tausch',p,s2,p2});r.power=null;tEndTurn(m);return true;
 }
 function tSkip(m){const r=m.round;if(r.phase!=='power')return false;r.power=null;tEndTurn(m);return true}
@@ -416,6 +416,8 @@ function tEndTurn(m){
   const r=m.round;
   /* Der Swap-Hinweis bleibt stehen, bis die nächste Person dran war */
   tEach(m,x=>{if(x.m==='swap'){x.w=(x.w||1)-1;if(!x.w){delete x.m;delete x.w}}});
+  /* a: am Anfang angesehen. Sichtbar, bis alle einmal dran waren */
+  r.zug=(r.zug||0)+1;if(r.zug===m.seats.length)tEach(m,x=>{delete x.a});
   if(r.called!==null&&--r.left<=0){tFinish(m);return}
   r.turn=(r.turn+1)%m.seats.length;
   tEach(m,x=>{if(x.l===r.turn+1)delete x.l});
@@ -1168,9 +1170,9 @@ function renderTisch(el){
     const offen=ph==='fehl'&&r.wrong.s===i&&r.wrong.ps.includes(p)||r.phase==='drawn'&&eig&&auf.includes(p)||solo&&(dies||gew),still=!solo&&(dies||gew);vorn[i][p]=offen;
     const kann=eig?(ph==='drawn'&&!auf.includes(p)&&!alleOffen||ph==='power'&&r.power!=='spaeh'||ph==='peek'&&(gew?!solo&&!P.sah:P.sel.length<r.peek[a])):(ph==='power'&&(r.power==='spaeh'||r.power==='tausch'&&P.mine!==null&&tTargets(m).includes(i)));
     const wahl=gew||dies||eig&&(ph==='drawn'&&P.sel.includes(p)||P.mine===p);
-    const mark=offen?'':x.m==='neu'?'neu':x.m==='swap'?'Swap':x.l?(x.l-1===i?'Peek':'Spy'):'',frisch=last&&!offen&&(x.m==='neu'&&last.k==='ersetzt'&&last.s===i||x.m==='swap'&&last.k==='tausch');
+    const mark=offen?'':x.m==='neu'?'neu':x.m==='swap'?'Swap':x.l?(x.l-1===i?'Peek':'Spy'):x.a?'Peek':'',frisch=last&&!offen&&(x.m==='neu'&&last.k==='ersetzt'&&last.s===i||x.m==='swap'&&last.k==='tausch');
     const memo=m.help&&solo&&x.seen[ich]&&!offen;
-    return `<button class="k ${offen?'auf':''} ${wahl?'wahl':kann&&(ph!=='drawn'||auf.length)?'kann':''} ${frisch?'frisch':''}" data-a="karte" data-s="${i}" data-p="${p}" ${kann?'':'disabled'} aria-pressed="${!!wahl}" aria-label="${i===ich?'Deine Karte':'Karte von '+N(i)} ${p+1}, ${offen?KN[val]+', '+val:'verdeckt'}${mark?', zuletzt '+(mark==='neu'?'ausgetauscht':mark):''}">${still?geheim(val):use(offen?val:null)}${mark?`<i class="mark">${mark}</i>`:''}${memo?`<i class="memo">${val}</i>`:''}</button>`};
+    return `<button class="k ${offen?'auf':''} ${wahl?'wahl':kann&&(ph!=='drawn'||auf.length)?'kann':''} ${frisch?'frisch':''}" data-a="karte" data-s="${i}" data-p="${p}" ${kann?'':'disabled'} aria-pressed="${!!wahl}" aria-label="${i===ich?'Deine Karte':'Karte von '+N(i)} ${p+1}, ${offen?KN[val]+', '+val:'verdeckt'}${mark?x.a&&!x.m&&!x.l?', am Anfang angesehen':', zuletzt '+(mark==='neu'?'ausgetauscht':mark):''}">${still?geheim(val):use(offen?val:null)}${mark?`<i class="mark">${mark}</i>`:''}${memo?`<i class="memo">${val}</i>`:''}</button>`};
   const sitz=i=>`<div class="sitz ${a===i&&ph!=='end'?'dran':''}"><p><u>${i===ich?'Du':N(i)}</u><b>${m.totals[i]}</b>${r.called===i?'<span>Cabo!</span>':P.net&&!isBot(i)&&!P.net.hier(i)?'<span>offline</span>':''}</p><div class="reihen" style="--c:${m.hand/2}">${r.hands[i].map((_,p)=>karte(i,p)).join('')}</div></div>`;
   const zieh=ph==='turn',d=r.drawn&&cv(r.drawn.c),alt=$('.tisch',el)&&!el.hidden?P.bild:null,maße=alt&&messen();
   el.innerHTML=`<div class="tisch ${n===2?'':'eng'}"><header><h1>Runde ${r.no}</h1>${P.net&&!P.net.verbunden?'<span class="netz" role="status">Verbinde</span>':''}<button data-a="menue" aria-haspopup="dialog">${ic('pause')}Pause</button></header>
@@ -1210,7 +1212,7 @@ function renderEnde(el){
 function blattRegeln(){
   const m=P.on&&P.m?P.m:null,h=m?m.hand:S.pick?.hand||6,R=m?m.rules:rules(),k=(...v)=>`<div style="display:flex;gap:6px">${v.map(x=>`<div class="k" style="--w:54px">${use(x)}</div>`).join('')}</div>`;
   blatt('regeln',bkopf('So geht’s')+`<div class="f" style="gap:14px"><p><b>Ziel:</b> Am Ende einer Runde sollen deine Karten zusammen möglichst wenig zählen. Es gibt die Werte 0 bis 13.</p>
-  <p><b>Start:</b> Jede Person hat ${h} verdeckte Karten und sieht sich zwei davon an.</p>
+  <p><b>Start:</b> Jede Person hat ${h} verdeckte Karten und sieht sich zwei davon an. Bis alle einmal dran waren, steht an diesen Karten „Peek“. So wissen alle, welche es waren, aber nicht, was drauf ist.</p>
   <p><b>Dein Zug:</b> Zieh vom Stapel oder nimm die offene Karte und tausche sie gegen eine deiner Karten. Eine gezogene Karte darfst du auch ablegen.</p>
   <p><b>Gleiche Karten:</b> Zum Tauschen deckst du deine Karte auf. Hast du noch gleiche, deckst du sie nacheinander auf und tauschst alle zusammen gegen die eine neue. Du entscheidest nach jeder Karte, ob du weitermachst. Ist eine anders, bleiben alle bei dir und dein Zug ist vorbei.</p>
   <p><b>„Cabo!“:</b> Ruf „Cabo!“, wenn du dran bist und glaubst, am wenigsten zu haben. Danach machst du noch deinen Zug, dann haben alle anderen einen letzten, auch mit Peek, Spy und Swap. Bei Gleichstand gewinnst du auch. Hat jemand weniger, zählen deine Karten plus ${R.penalty} Strafpunkte.</p>
