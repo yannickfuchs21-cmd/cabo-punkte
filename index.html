@@ -201,6 +201,20 @@ body.spielt main{padding-bottom:0}
 .netz{font-size:15px;font-weight:600;margin-left:auto}
 .tisch header{display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 18px}
 .tisch header h1{font-size:27px}
+.tisch header h1{white-space:nowrap}
+/* Nach dem Ruf bleibt oben eine dunkle Leiste, bis die Runde vorbei ist */
+.tisch.ruf{position:relative}
+.tisch.ruf header{position:relative;color:#fff}
+.tisch.ruf header::before{content:'';position:absolute;z-index:-1;inset:0 -50vw;background:#56488A}
+.tisch.ruf{isolation:isolate;overflow-x:clip}
+.sitz p span.rief{width:max-content;margin-top:4px;padding:2px 9px 3px;border-radius:8px;background:#56488A;color:#fff}
+.eng .sitz p span.rief{margin-top:0;padding:0 7px 1px}
+#ruf{position:fixed;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none}
+#ruf[hidden]{display:none}
+#ruf div{width:100%;padding:26px 24px 30px;background:#56488A;color:#fff;text-align:center;animation:rufrein .32s cubic-bezier(.2,1.3,.4,1)}
+#ruf strong{display:block;font:800 min(35vw,170px)/.9 var(--h);color:var(--sun)}
+#ruf p{max-width:22em;margin:12px auto 0;font-size:19px;line-height:1.35;font-weight:600}
+@keyframes rufrein{from{transform:scaleY(.2);opacity:0}}
 .tisch header button{min-height:44px;padding:0 10px;border:0;background:none;font-weight:600;display:flex;align-items:center;gap:6px}
 .tisch .hand{display:flex;justify-content:space-between;gap:12px;padding:2px 18px 0}
 .sitz{display:flex;gap:10px;align-items:center;justify-content:space-between;flex:1}
@@ -323,6 +337,7 @@ input[type=file]::file-selector-button{min-height:44px;padding:0 16px;margin-rig
   <section id="v-optionen" hidden></section>
 </main>
 <div id="flug" aria-hidden="true"></div>
+<div id="ruf" role="status" hidden></div>
 <dialog id="blatt" aria-labelledby="btitel"></dialog>
 <div id="toast" role="status" hidden><span></span><button type="button">Rückgängig</button></div>
 <script>
@@ -585,7 +600,7 @@ function standOk(m){
    Vergleicht das Bild vor und nach einem Zug. So läuft dieselbe Animation bei eigenen Zügen, beim Computer und bei anderen Handys. */
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)');
 const platz=(s,p)=>$(`.tisch .hand [data-s="${s}"][data-p="${p}"]`);
-function bildVon(m,offen){const r=m.round;return {id:m.id,no:r.no,c:r.hands.map(h=>h.map(x=>x?x.c:null)),offen,ab:r.discard.length?cv(r.discard[r.discard.length-1]):null,zug:r.drawn?{v:cv(r.drawn.c),deck:r.drawn.from==='deck'}:null}}
+function bildVon(m,offen){const r=m.round;return {id:m.id,no:r.no,ruf:r.called,c:r.hands.map(h=>h.map(x=>x?x.c:null)),offen,ab:r.discard.length?cv(r.discard[r.discard.length-1]):null,zug:r.drawn?{v:cv(r.drawn.c),deck:r.drawn.from==='deck'}:null}}
 function messen(){const o={},q=(k,e)=>{if(e){const b=e.getBoundingClientRect();if(b.width)o[k]=b}};
   $$('.tisch .hand [data-s]').forEach(e=>q(e.dataset.s+'-'+e.dataset.p,e));q('stapel',$('.tisch .stapel'));q('offen',$('.tisch .offenk'));q('zug',$('.tisch .zugk'));return o}
 /* Eine Karte dreht sich um: erst die alte Seite, dann die neue */
@@ -608,7 +623,12 @@ function fliege(a,b,v,ziel,{dauer=420,bogen=0,warte=0,marke=''}={}){
 }
 /* Bis die neue Karte ankommt, liegt oben noch die alte */
 function decke(el,v,ms){if(!el||v===null)return el;const h=document.createElement('span');h.className='kehr';h.innerHTML=use(v);el.append(h);const a=h.animate([{opacity:1},{opacity:1}],{duration:ms});a.onfinish=a.oncancel=()=>h.remove();return null}
+/* „Cabo!“ groß über den Tisch, auf jedem Handy */
+let rufT=null;
+function rufZu(){clearTimeout(rufT);$('#ruf').hidden=true}
+function rufe(m){const e=$('#ruf'),i=m.round.called;clearTimeout(rufT);e.innerHTML=`<div><strong>Cabo!</strong><p>${i===sicht()?'Du hast':esc(m.seats[i].name)+' hat'} gerufen. Jetzt macht jede Person noch einen letzten Zug.</p></div>`;e.hidden=false;rufT=setTimeout(rufZu,2600)}
 function bewege(alt,R,neu,m){
+  if(alt&&alt.id===neu.id&&alt.no===neu.no&&alt.ruf===null&&neu.ruf!==null)rufe(m);
   if(ruhig.matches||!alt||alt.id!==neu.id||alt.no!==neu.no)return;
   const N=messen(),r=m.round,e=r.log[r.log.length-1],andere=(s,p)=>alt.c[s][p]!==neu.c[s][p],zugVon=R.zug||R[alt.zug?.deck===false?'offen':'stapel'],off=$('.tisch .offenk');
   if(neu.zug&&!alt.zug){fliege(R[neu.zug.deck?'stapel':'offen'],N.zug,neu.zug.deck?null:neu.zug.v,$('.tisch .zugk'),{dauer:300});return}
@@ -1005,7 +1025,7 @@ async function savePlay(){
   curBusy=false;
 }
 function renderSpielen(){
-  const el=$('#v-spielen'),b=document.body.classList;if(P.schluss)return;b.remove('fertig');
+  const el=$('#v-spielen'),b=document.body.classList;if(P.schluss)return;b.remove('fertig');if(!P.on||!P.m||P.m.round.called===null)rufZu();
   if(P.gast&&(!P.m||!P.net||P.net.ich<0)){b.remove('spielt');P.bild=null;renderGast(el);return}
   if(P.on&&P.m&&P.net?.wartet){b.remove('spielt');renderWarten(el);return}
   if(!P.on||!P.m){b.remove('spielt');renderLobby(el);return}
@@ -1111,7 +1131,7 @@ function renderGast(el){
 function botSoon(){
   clearTimeout(P.bot);if(!P.on||!P.m||S.view!=='spielen'||P.gast||P.net?.wartet)return;
   const r=P.m.round;if(r.phase==='end'||r.phase==='peek'||!isBot(r.turn))return;
-  P.bot=setTimeout(()=>{if(!P.on||!P.m||P.m.round!==r)return;tBotStep(P.m);weiter()},r.phase==='fehl'?3200:r.auf?.length?1000:r.phase==='look'?900:1500);
+  P.bot=setTimeout(()=>{if(!P.on||!P.m||P.m.round!==r)return;tBotStep(P.m);weiter()},r.log[r.log.length-1]?.k==='cabo'&&r.phase==='turn'?3000:r.phase==='fehl'?3200:r.auf?.length?1000:r.phase==='look'?900:1500);
 }
 function partieFertig(){
   if(P.gast)return;const m=P.m,p={id:m.id,start:m.start,end:nowLocal(),hand:m.hand,seats:m.seats.map(s=>({id:s.id||null,name:s.name,bot:!!s.bot})),totals:m.totals.slice(),winners:m.winners.slice(),rounds:m.hist.length};
@@ -1147,7 +1167,7 @@ function renderTisch(el){
     if(f<k){t=solo?'Sieh dir zwei Karten an':`${N(a)}: zwei Karten`;s=f?'Noch eine.':solo?'Tippe auf zwei deiner Karten.':'Such dir zwei deiner Karten aus.'}
     else if(solo){t='Merk dir beide';s='Danach liegen sie wieder verdeckt.';b='<button class="btn sun" data-a="gemerkt">Gemerkt</button>'}
     else{t=`Nur für ${N(a)}`;s='Handy hochnehmen und beide Karten ansehen.';b=halten+`<button class="btn" data-a="gemerkt" ${P.sah?'':'disabled'}>Gemerkt</button>`}}
-  else if(ph==='warten'){t=`${N(a)} ist dran`;s=auf.length?`${N(a)} deckt ${wieviel} auf.`:r.phase==='peek'?`${N(a)} sieht sich zwei Karten an.`:lt||'Die Runde beginnt.'}
+  else if(ph==='warten'){t=`${N(a)} ist dran${letzter?', letzter Zug':''}`;s=auf.length?`${N(a)} deckt ${wieviel} auf.`:r.phase==='peek'?`${N(a)} sieht sich zwei Karten an.`:lt||'Die Runde beginnt.'}
   else if(ph==='end'){t='Karten auf den Tisch';s=lt}
   else if(ph==='turn'){t=(du?'Du bist dran':`${N(a)} ist dran`)+(letzter?', letzter Zug':'');s=lt||'Zieh vom Stapel oder nimm die offene Karte.';if(!letzter)b='<button class="btn cabo" data-a="cabo_ruf">Cabo!</button>'}
   else if(ph==='drawn'){const d=cv(r.drawn.c),z=r.drawn.from==='deck',k=P.sel.length,tau='<button class="btn sun" data-a="aufdecken">Aufdecken</button>';
@@ -1173,9 +1193,9 @@ function renderTisch(el){
     const mark=offen?'':x.m==='neu'?'neu':x.m==='swap'?'Swap':x.l?(x.l-1===i?'Peek':'Spy'):x.a?'Peek':'',frisch=last&&!offen&&(x.m==='neu'&&last.k==='ersetzt'&&last.s===i||x.m==='swap'&&last.k==='tausch');
     const memo=m.help&&solo&&x.seen[ich]&&!offen;
     return `<button class="k ${offen?'auf':''} ${wahl?'wahl':kann&&(ph!=='drawn'||auf.length)?'kann':''} ${frisch?'frisch':''}" data-a="karte" data-s="${i}" data-p="${p}" ${kann?'':'disabled'} aria-pressed="${!!wahl}" aria-label="${i===ich?'Deine Karte':'Karte von '+N(i)} ${p+1}, ${offen?KN[val]+', '+val:'verdeckt'}${mark?x.a&&!x.m&&!x.l?', am Anfang angesehen':', zuletzt '+(mark==='neu'?'ausgetauscht':mark):''}">${still?geheim(val):use(offen?val:null)}${mark?`<i class="mark">${mark}</i>`:''}${memo?`<i class="memo">${val}</i>`:''}</button>`};
-  const sitz=i=>`<div class="sitz ${a===i&&ph!=='end'?'dran':''}"><p><u>${i===ich?'Du':N(i)}</u><b>${m.totals[i]}</b>${r.called===i?'<span>Cabo!</span>':P.net&&!isBot(i)&&!P.net.hier(i)?'<span>offline</span>':''}</p><div class="reihen" style="--c:${m.hand/2}">${r.hands[i].map((_,p)=>karte(i,p)).join('')}</div></div>`;
+  const sitz=i=>`<div class="sitz ${a===i&&ph!=='end'?'dran':''}"><p><u>${i===ich?'Du':N(i)}</u><b>${m.totals[i]}</b>${r.called===i?'<span class="rief">Cabo!</span>':P.net&&!isBot(i)&&!P.net.hier(i)?'<span>offline</span>':''}</p><div class="reihen" style="--c:${m.hand/2}">${r.hands[i].map((_,p)=>karte(i,p)).join('')}</div></div>`;
   const zieh=ph==='turn',d=r.drawn&&cv(r.drawn.c),alt=$('.tisch',el)&&!el.hidden?P.bild:null,maße=alt&&messen();
-  el.innerHTML=`<div class="tisch ${n===2?'':'eng'}"><header><h1>Runde ${r.no}</h1>${P.net&&!P.net.verbunden?'<span class="netz" role="status">Verbinde</span>':''}<button data-a="menue" aria-haspopup="dialog">${ic('pause')}Pause</button></header>
+  el.innerHTML=`<div class="tisch ${n===2?'':'eng'} ${letzter?'ruf':''}"><header><h1>${letzter?'Cabo! Letzter Zug':'Runde '+r.no}</h1>${P.net&&!P.net.verbunden?'<span class="netz" role="status">Verbinde</span>':''}<button data-a="menue" aria-haspopup="dialog">${ic('pause')}Pause</button></header>
   <div class="hand">${oben.map(sitz).join('')}</div>
   <div class="mitte"><button class="k stapel ${zieh?'kann':''}" data-a="ziehen" ${zieh?'':'disabled'} aria-label="Karte vom Stapel ziehen">${use(null)}</button>
   ${top===null?'<div class="k luecke offenk"></div>':`<button class="k offenk ${zieh?'kann':''}" data-a="offen" ${zieh?'':'disabled'} aria-label="Offene Karte nehmen: ${KN[top]}, ${top}">${use(top)}</button>`}
