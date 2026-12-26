@@ -2,6 +2,11 @@
 
 Die mittlere Zahl steigt bei neuen Funktionen, die letzte bei Korrekturen.
 
+## 1.0.1 – 26.12.2026
+
+- Behoben: Das Diagramm in der Statistik lag über der Tabelle
+- Behoben: Nach einem Besuch der Statistik fehlten die Kartenanimationen
+
 ## 1.0.0 – 26.12.2026
 
 - Punkte eintragen, Statistik, Archiv, Export und Sicherung

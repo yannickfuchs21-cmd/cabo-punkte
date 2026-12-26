@@ -188,8 +188,8 @@ details.sp small{display:block;color:var(--mut);font-size:14px}
 .zeig .vorn{visibility:visible;animation:dreh .24s ease-out}
 @keyframes dreh{from{transform:perspective(700px) rotateY(88deg)}}
 .kehr{position:absolute;inset:0;border-radius:inherit}
-#flug{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
-.flug{position:fixed;margin:0;filter:drop-shadow(0 8px 6px rgba(36,50,79,.35))}
+#luftweg{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.fliegt{position:fixed;margin:0;filter:drop-shadow(0 8px 6px rgba(36,50,79,.35))}
 
 /* Spieltisch */
 body.spielt{background:var(--tief)}
@@ -336,7 +336,7 @@ input[type=file]::file-selector-button{min-height:44px;padding:0 16px;margin-rig
   <section id="v-spielen" hidden></section>
   <section id="v-optionen" hidden></section>
 </main>
-<div id="flug" aria-hidden="true"></div>
+<div id="luftweg" aria-hidden="true"></div>
 <div id="ruf" role="status" hidden></div>
 <dialog id="blatt" aria-labelledby="btitel"></dialog>
 <div id="toast" role="status" hidden><span></span><button type="button">Rückgängig</button></div>
@@ -611,7 +611,7 @@ function drehe(el,altV){
 }
 /* Eine Karte fliegt von a nach b. Das Ziel bleibt leer, bis sie da ist */
 function fliege(a,b,v,ziel,{dauer=420,bogen=0,warte=0,marke=''}={}){
-  if(!a||!b)return;const g=document.createElement('div');g.className='k flug';g.style.cssText=`--w:${b.width}px;left:${b.left}px;top:${b.top}px`;g.innerHTML=use(v)+marke;$('#flug').append(g);
+  if(!a||!b)return;const g=document.createElement('div');g.className='k fliegt';g.style.cssText=`--w:${b.width}px;left:${b.left}px;top:${b.top}px`;g.innerHTML=use(v)+marke;$('#luftweg').append(g);
   const dx=a.left+a.width/2-b.left-b.width/2,dy=a.top+a.height/2-b.top-b.height/2,s=a.width/b.width,l=Math.hypot(dx,dy)||1;
   const weg=[{transform:`translate(${dx}px,${dy}px) scale(${s})`}];
   /* In der Flugmitte ist die Karte größer, soll aber im Bild bleiben */
@@ -633,7 +633,7 @@ function bewege(alt,R,neu,m){
   const N=messen(),r=m.round,e=r.log[r.log.length-1],andere=(s,p)=>alt.c[s][p]!==neu.c[s][p],zugVon=R.zug||R[alt.zug?.deck===false?'offen':'stapel'],off=$('.tisch .offenk');
   if(neu.zug&&!alt.zug){fliege(R[neu.zug.deck?'stapel':'offen'],N.zug,neu.zug.deck?null:neu.zug.v,$('.tisch .zugk'),{dauer:300});return}
   if(e?.k==='tausch'&&andere(e.s,e.p)&&andere(e.s2,e.p2)){
-    const a=e.s+'-'+e.p,b=e.s2+'-'+e.p2,x={dauer:950,marke:'<i class="mark">Swap</i>'};$('#flug').replaceChildren();
+    const a=e.s+'-'+e.p,b=e.s2+'-'+e.p2,x={dauer:950,marke:'<i class="mark">Swap</i>'};$('#luftweg').replaceChildren();
     fliege(R[a],N[b],null,platz(e.s2,e.p2),{...x,bogen:46});fliege(R[b],N[a],null,platz(e.s,e.p),{...x,bogen:46});return}
   if(e?.k==='ersetzt'&&andere(e.s,e.p)){
     fliege(zugVon,N[e.s+'-'+e.p],e.neu,platz(e.s,e.p));
@@ -657,7 +657,7 @@ const mz=(n,e,m)=>`${fmt(n,0)} ${n===1?e:m}`;
 const DEF_RULES={penalty:5,limit:100,reset:true,kamikaze:true};
 /* Lokale Fassung: speichert nur auf dem Gerät, siehe build.py */
 const LOKAL=!!window.CABO_LOKAL;
-const VERSION='1.0.0';
+const VERSION='1.0.1';
 const NEUE_APP='https://yannickfuchs21-cmd.github.io/cabo-punkte/';
 const NOTE_NAME='Cabo App-Spiele';
 const VIEWS=['punkte','statistik','archiv','spielen','optionen'];
