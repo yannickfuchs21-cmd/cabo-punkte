@@ -657,6 +657,7 @@ const mz=(n,e,m)=>`${fmt(n,0)} ${n===1?e:m}`;
 const DEF_RULES={penalty:5,limit:100,reset:true,kamikaze:true};
 /* Lokale Fassung: speichert nur auf dem Gerät, siehe build.py */
 const LOKAL=!!window.CABO_LOKAL;
+const VERSION='1.0.0';
 const NEUE_APP='https://yannickfuchs21-cmd.github.io/cabo-punkte/';
 const NOTE_NAME='Cabo App-Spiele';
 const VIEWS=['punkte','statistik','archiv','spielen','optionen'];
@@ -1259,7 +1260,7 @@ function renderOptionen(){
   ${LOKAL?`<div class="sec"><h2>Export</h2><p>Alles liegt nur auf diesem Gerät. Sichere deshalb ab und zu eine Datei, zum Beispiel in iCloud Drive.</p><div class="liste"><button class="btn main" data-a="exdatei">Sicherung speichern</button><button class="btn" data-a="excsv">Tabelle für Excel oder Numbers</button><button class="btn" data-a="exnotiz">Neue Spiele an Notizen senden</button></div></div>
   <div class="sec"><h2>Sicherung einspielen</h2><p>Ersetzt alles, was gerade in dieser App steht.</p>${importHtml()}</div>`
   :`<div class="sec"><h2>Apple Notizen</h2><div id="notes"></div></div>
-  <div class="sec"><h2>Sicherung</h2><p>Kopiert alle Spiele als Text. Damit ziehen sie auch in die lokale App um.</p><button class="btn" data-a="sicherung">Alle Daten kopieren</button></div>`}</div></div>`;
+  <div class="sec"><h2>Sicherung</h2><p>Kopiert alle Spiele als Text. Damit ziehen sie auch in die lokale App um.</p><button class="btn" data-a="sicherung">Alle Daten kopieren</button></div>`}</div><p class="mut" id="version" style="margin-top:28px">Version ${VERSION}</p></div>`;
   $$('[data-pid]',el).forEach(i=>i.onchange=()=>{const v=i.value.trim();if(!v){i.value=pName(i.dataset.pid);return}const c=plain(S.cfg);c.players.find(p=>p.id===i.dataset.pid).name=v;saveCfg(c);toast('Name gespeichert')});
   const setR=(k,v)=>{const c=plain(S.cfg);c.rules={...rules(),[k]:v};saveCfg(c);toast('Regel gespeichert')};
   $('#rpen').onchange=e=>setR('penalty',Math.max(0,Math.round(+e.target.value)||0));
